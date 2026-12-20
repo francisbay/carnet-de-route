@@ -23,6 +23,7 @@ const vide = s => !s || s === '–' || s === '-';
 function riche(s) {
   let t = esc(s);
   t = t.replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 40 ? u.slice(0, 40) + '…' : u}</a>`);
+  t = t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, m => `<a href="mailto:${m}">${m}</a>`);
   t = t.replace(/\+\d[\d ]{7,16}\d/g, n => `<a href="tel:${n.replace(/ /g, '')}">${n}</a>`);
   return t;
 }
