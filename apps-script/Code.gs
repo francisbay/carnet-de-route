@@ -21,6 +21,7 @@
 var CONFIG = {
   etapes: 'Itinéraire 2027',
   jours: 'Itinéraire jour par jour',
+  hebergements: 'Hébergements',
   vols: 'Vols 2027',
   escale: 'Escale Abou Dabi',
   formalites: 'Formalités',
@@ -76,6 +77,30 @@ function doPost(e) {
       var col = t2.col[corps.colonne];
       if (col === undefined) throw new Error('Colonne introuvable : ' + corps.colonne);
       sh2.getRange(corps.ligne, col + 1).setValue(!!corps.valeur);
+    } else if (corps.action === 'statutHebergement') {
+      // corps = { ligne: 3, statut: 'Réservé' } : met à jour l'option et la case « Hébergement réservé » de l'étape
+      var shH = ss.getSheetByName(CONFIG.hebergements);
+      var tH = tableau_(shH, 'Étape');
+      shH.getRange(corps.ligne, tH.col['Statut'] + 1).setValue(corps.statut);
+      SpreadsheetApp.flush();
+      majCaseHebergement_(ss, String(shH.getRange(corps.ligne, tH.col['Étape'] + 1).getDisplayValue()));
+    } else if (corps.action === 'ajoutHebergement') {
+      // corps.option = { 'Étape': '2', 'Nom': '…', 'Prix / nuit': '…', … }
+      var shA = ss.getSheetByName(CONFIG.hebergements);
+      var tA = tableau_(shA, 'Étape');
+      var ligne = shA.getLastRow() + 1;
+      var valeurs = [];
+      Object.keys(tA.col).forEach(function (h) {
+        var v = corps.option[h];
+        if (h === 'Étape') v = Number(v) || v;
+        if (h === 'Statut') v = v || 'Option';
+        if (h === 'Lieu') v = '=IFERROR(INDEX(\'' + CONFIG.etapes + '\'!$B:$B,MATCH(A' + ligne + ',\'' + CONFIG.etapes + '\'!$A:$A,0)),"")';
+        valeurs[tA.col[h]] = v === undefined ? '' : v;
+      });
+      for (var i = 0; i < valeurs.length; i++) if (valeurs[i] === undefined) valeurs[i] = '';
+      shA.getRange(ligne, 1, 1, valeurs.length).setValues([valeurs]);
+      SpreadsheetApp.flush();
+      majCaseHebergement_(ss, String(corps.option['Étape']));
     } else {
       throw new Error('Action inconnue');
     }
@@ -88,6 +113,21 @@ function doPost(e) {
   }
 }
 
+// Coche « Hébergement réservé » de l'étape si au moins une option est au statut « Réservé ».
+function majCaseHebergement_(ss, etape) {
+  var shH = ss.getSheetByName(CONFIG.hebergements);
+  var reserve = lignes_(shH, 'Étape', ss.getSpreadsheetTimeZone(), false)
+    .some(function (o) { return String(o['Étape']) === etape && o['Statut'] === 'Réservé'; });
+  var sh = ss.getSheetByName(CONFIG.etapes);
+  var t = tableau_(sh, 'Étape');
+  var col = t.col['Hébergement réservé'];
+  if (col === undefined) return;
+  for (var i = t.entete + 1; i < t.vals.length; i++) {
+    if (t.vals[i][0] === '') break;
+    if (String(t.vals[i][0]) === etape) sh.getRange(i + 1, col + 1).setValue(reserve);
+  }
+}
+
 /* ---------- Lecture ---------- */
 
 function lireTout_() {
@@ -97,6 +137,7 @@ function lireTout_() {
     titre: ss.getName(),
     etapes: lignes_(ss.getSheetByName(CONFIG.etapes), 'Étape', tz, true),
     jours: lignes_(ss.getSheetByName(CONFIG.jours), 'Jour', tz, true),
+    hebergements: lignes_(ss.getSheetByName(CONFIG.hebergements), 'Étape', tz, false),
     vols: brut_(ss.getSheetByName(CONFIG.vols)),
     escale: brut_(ss.getSheetByName(CONFIG.escale)),
     formalites: brut_(ss.getSheetByName(CONFIG.formalites)),

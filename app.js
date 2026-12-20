@@ -119,11 +119,16 @@ async function synchroniser(manuel) {
       setTimeout(etatBandeau, 4000);
     }
     afficher();
+    if (etapeOuverte && $('#dialogue').open) ouvrirEtape(etapeOuverte);
   } catch (e) {
     bandeau('Synchronisation impossible : ' + e.message, true);
   } finally {
     synchroEnCours = false; $('#btn-synchro').classList.remove('tourne');
   }
+}
+function majCaseLocale(num) {
+  const e = D.donnees.etapes.find(x => String(x['Étape']) === num);
+  if (e && 'Hébergement réservé' in e) e['Hébergement réservé'] = D.donnees.hebergements.some(o => String(o['Étape']) === num && o['Statut'] === 'Réservé');
 }
 // Applique tout de suite la modification sur la copie locale, puis la met en file d'envoi.
 function modifier(op) {
@@ -132,6 +137,11 @@ function modifier(op) {
     // Le « Du » d'une étape = le « Au » de la précédente (formule du classeur) : on le recopie localement.
     const E = D.donnees.etapes.filter(e => e['Du'] && e['Au']);
     for (let i = 1; i < E.length; i++) E[i]['Du'] = E[i - 1]['Au'];
+  } else if (op.action === 'statutHebergement') {
+    const o = D.donnees.hebergements.find(x => x._ligne === op.ligne);
+    if (o) { o['Statut'] = op.statut; majCaseLocale(String(o['Étape'])); }
+  } else if (op.action === 'ajoutHebergement') {
+    D.donnees.hebergements.push(Object.assign({ _ligne: 'nouveau', 'Statut': 'Option' }, op.option));
   } else if (op.action === 'case') {
     const liste = op.onglet === 'checklist' ? D.donnees.checklist : D.donnees.etapes;
     const l = liste.find(x => x._ligne === op.ligne); if (l) l[op.colonne] = op.valeur;
@@ -168,6 +178,8 @@ function carteJour(j, titre, principal) {
     ${type ? `<span class="etiquette ${j.libre ? 'orange' : ''}">${esc(type)}</span>` : ''}
     ${e && j.rang === 0 ? '<span class="etiquette">Arrivée</span>' : ''}
     ${e && ALERTES[e.num] ? '<span class="etiquette rouge">Dates changées après réservation</span>' : ''}`;
+  if (e && hebergementReserve(e.num)) h += `<div class="bloc"><b>Nuit</b>🛏 ${esc(hebergementReserve(e.num))}</div>`;
+  else if (e && options(e.num).length) h += `<div class="bloc"><b>Nuit</b>${options(e.num).filter(o => o['Statut'] !== 'Écarté').length} option(s) d'hébergement, aucune réservée</div>`;
   if (j.libre) h += `<div class="bloc">Jour ajouté à l'étape : pas de programme écrit. Repos ou idées de l'étape :<br>${riche(e.activites)}</div>`;
   [['Trajet du jour', 'Trajet'], ["Points d'intérêt", 'À voir'], ['Activités possibles', 'À faire'], ['Remarques', 'Remarques']].forEach(([k, lib]) => {
     if (!vide(p[k])) h += `<div class="bloc"><b>${lib}</b>${riche(p[k])}</div>`;
@@ -230,7 +242,9 @@ function lignesResa(e) {
   const b = (ok, col, lib, detail) => `<div class="ligne-resa"><div><b>${lib}</b>${detail ? `<div class="petit">${riche(detail)}</div>` : ''}</div>
     <button class="bascule ${ok ? 'oui' : ''}" aria-label="${lib} : ${ok ? 'réservé' : 'à réserver'}"
       onclick="basculerResa(${e.ligne}, '${col}', ${!ok})">${ok ? '✓' : ''}</button></div>`;
-  return b(e.hebergementOk, 'Hébergement réservé', 'Hébergement', '') +
+  const nbOpt = options(e.num).filter(o => o['Statut'] !== 'Écarté').length;
+  const detailH = hebergementReserve(e.num) || (nbOpt ? `${nbOpt} option(s) à comparer` : '');
+  return b(e.hebergementOk, 'Hébergement réservé', 'Hébergement', detailH) +
          b(e.transportOk, 'Transport réservé', "Transport pour y aller", e.transport);
 }
 function basculerResa(ligne, colonne, valeur) {
@@ -286,13 +300,64 @@ function pageItineraire(c) {
   vueItin === 'etapes' ? vueEtapes() : vueJours();
 }
 
+const ORDRE_STATUT = { 'Réservé': 0, 'Contacté': 1, 'Option': 2, 'Écarté': 3 };
+function options(num) {
+  return ((D && D.donnees.hebergements) || []).filter(o => String(o['Étape']) === num)
+    .sort((a, b) => (ORDRE_STATUT[a['Statut']] ?? 2) - (ORDRE_STATUT[b['Statut']] ?? 2));
+}
+function blocHebergements(e) {
+  if (!D.donnees.hebergements) return '<div class="petit">Pour comparer plusieurs hébergements, mettre à jour le script du classeur (voir la notice).</div>';
+  const liste = options(e.num);
+  let h = '';
+  liste.forEach(o => {
+    const st = o['Statut'] || 'Option';
+    const coul = st === 'Réservé' ? '' : st === 'Écarté' ? 'rouge' : 'orange';
+    h += `<div class="carte" style="${st === 'Écarté' ? 'opacity:.55' : ''}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o['Nom'])}</b><span class="etiquette ${coul}">${esc(st)}</span></div>
+      ${!vide(o['Prix / nuit']) ? `<div style="font-size:1.1rem;font-weight:600">${esc(o['Prix / nuit'])}</div>` : ''}
+      ${[['Emplacement', '📍'], ['Points forts', '👍'], ['À vérifier', '❓'], ['Contact', '📞'], ['Lien', '🔗'], ['Remarques', '📝']]
+        .filter(([k]) => !vide(o[k])).map(([k, i]) => `<div class="petit">${i} ${riche(o[k])}</div>`).join('')}
+      ${o._ligne === 'nouveau' ? '<div class="petit">En attente d\'envoi au classeur…</div>' :
+        `<div class="choix" style="margin-bottom:0">${['Option', 'Contacté', 'Réservé', 'Écarté'].map(x =>
+          `<button class="${x === st ? 'actif' : ''}" onclick="statutHebergement(${o._ligne},'${x}','${esc(e.num)}')">${x}</button>`).join('')}</div>`}
+    </div>`;
+  });
+  if (!liste.length) h += '<div class="petit">Aucune option enregistrée.</div>';
+  h += `<button class="bouton secondaire" style="width:100%" onclick="ajouterHebergement('${esc(e.num)}')">+ Ajouter une option</button>`;
+  return h;
+}
+function statutHebergement(ligne, statut, num) {
+  modifier({ action: 'statutHebergement', ligne, statut });
+  ouvrirEtape(num);
+}
+function ajouterHebergement(num) {
+  const champs = [['Nom', 'Nom de l\'hébergement'], ['Prix / nuit', 'ex. 15 $'], ['Emplacement', 'ex. 300 m du marché'], ['Points forts', ''], ['À vérifier', ''], ['Contact', 'téléphone ou WhatsApp'], ['Lien', 'https://…']];
+  ouvrir(`<div class="lieu" style="font-size:1.1rem">Nouvelle option</div>` +
+    champs.map(([k, ph], i) => `<label>${k}</label><input data-champ="${esc(k)}" placeholder="${esc(ph)}">`).join('') +
+    `<div class="actions"><button class="bouton" id="h-ok">Ajouter</button><button class="bouton secondaire" onclick="ouvrirEtape('${esc(num)}')">Annuler</button></div>`);
+  $('#h-ok').onclick = () => {
+    const option = { 'Étape': num };
+    document.querySelectorAll('[data-champ]').forEach(i => { if (i.value.trim()) option[i.dataset.champ] = i.value.trim(); });
+    if (!option['Nom']) return;
+    modifier({ action: 'ajoutHebergement', option });
+    ouvrirEtape(num);
+  };
+}
+function hebergementReserve(num) {
+  const o = options(num).find(x => x['Statut'] === 'Réservé');
+  return o ? o['Nom'] : null;
+}
+
+let etapeOuverte = null;
 function ouvrirEtape(num) {
   const e = etapes().find(x => x.num === num);
   if (!e) return;
+  etapeOuverte = num;
   const reserve = programmeEnReserve(e);
   let h = `<div class="sur-titre">Étape ${esc(e.num)} · ${esc(joli(e.du))} → ${esc(joli(e.au))} · ${e.nuits} nuit(s)</div>
     <div class="lieu">${esc(e.lieu)}</div>
-    <div class="carte">${lignesResa(e)}</div>`;
+    <div class="carte">${lignesResa(e)}</div>
+    <h2>Hébergements</h2>${blocHebergements(e)}<h2>Infos de l'étape</h2>`;
   [['Transport', e.transport], ['Compagnies', e.compagnies], ['Scooter et activités', e.activites], ['Remarques', e.remarques]].forEach(([l, v]) => {
     if (!vide(v)) h += `<div class="bloc"><b>${l}</b>${riche(v)}</div>`;
   });
@@ -301,8 +366,8 @@ function ouvrirEtape(num) {
     <button class="bouton secondaire" onclick="fermer()">Fermer</button></div>`;
   ouvrir(h);
 }
-function ouvrir(html) { $('#dialogue-contenu').innerHTML = html; $('#dialogue').showModal(); }
-function fermer() { $('#dialogue').close(); afficher(); }
+function ouvrir(html) { $('#dialogue-contenu').innerHTML = html; if (!$('#dialogue').open) $('#dialogue').showModal(); }
+function fermer() { etapeOuverte = null; $('#dialogue').close(); afficher(); }
 
 /* ---------- Documents (billets, réservations) : gardés sur le téléphone seulement ---------- */
 function baseDocs() {
@@ -547,7 +612,7 @@ function pageReglages(c) {
 /* ---------- Démarrage ---------- */
 document.querySelectorAll('#onglets button').forEach(b => b.onclick = () => { sousPage = null; allerA(b.dataset.page); });
 $('#btn-synchro').onclick = () => synchroniser(true);
-$('#dialogue').addEventListener('close', () => afficher());
+$('#dialogue').addEventListener('close', () => { etapeOuverte = null; afficher(); });
 window.addEventListener('online', () => synchroniser());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) synchroniser(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

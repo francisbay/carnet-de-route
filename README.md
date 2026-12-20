@@ -34,6 +34,16 @@ L'appli a deux morceaux :
 - [ ] Checklist : cocher un élément.
 - [ ] Penser à **vider la date simulée** avant de partir.
 
+## Mettre à jour le script (quand le code du script change)
+
+1. Dans Apps Script, remplacer tout le contenu par le nouveau `apps-script/Code.gs` et enregistrer.
+2. **Déployer > Gérer les déploiements**, cliquer sur le crayon (Modifier), Version : **Nouvelle version**, puis **Déployer**.
+3. L'URL `/exec` et la clé ne changent pas : rien à refaire dans l'appli.
+
+## Hébergements
+
+L'onglet **Hébergements** du classeur accepte plusieurs options par étape (une ligne par option) : prix, emplacement, points forts, à vérifier, contact, lien. Statuts : Option, Contacté, Réservé, Écarté. Dans l'appli : Itinéraire > Étapes et durées > Détails. Passer une option à « Réservé » coche automatiquement « Hébergement réservé » pour l'étape.
+
 ## Bon à savoir
 
 - Le classeur reste la référence : on peut tout modifier dedans pendant le voyage, l'appli suit à la prochaine synchronisation.
