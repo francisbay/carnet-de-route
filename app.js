@@ -151,6 +151,7 @@ function afficher() {
     return;
   }
   ({ aujourdhui: pageAujourdhui, itineraire: pageItineraire, lexique: pageLexique, argent: pageArgent, plus: pagePlus }[page])(c);
+  remplirDocs(c);
   if (D) $('#titre').textContent = 'Carnet de route';
 }
 function allerA(p) { page = p; jourOuvert = null; afficher(); window.scrollTo(0, 0); }
@@ -171,11 +172,21 @@ function carteJour(j, titre, principal) {
   [['Trajet du jour', 'Trajet'], ["Points d'intérêt", 'À voir'], ['Activités possibles', 'À faire'], ['Remarques', 'Remarques']].forEach(([k, lib]) => {
     if (!vide(p[k])) h += `<div class="bloc"><b>${lib}</b>${riche(p[k])}</div>`;
   });
+  const tr = transportsDuJour(j.date);
+  if (tr.length) h += `<div class="bloc"><b>Transports réservés</b>${tr.map(l => riche(l.filter(x => x).slice(1).join(' · '))).join('<br>')}</div>`;
+  h += `<div class="bloc" data-docs="${j.date}"></div>`;
   h += '<div class="actions">';
   if (e) h += `<a class="bouton" href="${esc(e.carte)}" target="_blank" rel="noopener">Ouvrir dans Maps</a>`;
   if (e) h += `<button class="bouton secondaire" onclick="ouvrirEtape('${esc(e.num)}')">Étape et réservations</button>`;
+  h += `<button class="bouton secondaire" onclick="ajouterDoc('${j.date}')">+ Document</button>`;
   h += '</div></div>';
   return h;
+}
+
+// Lignes de l'onglet Vols dont la date (jj/mm/aaaa) tombe ce jour-là.
+function transportsDuJour(d) {
+  const [a, m, j] = d.split('-');
+  return ((D && D.donnees.vols) || []).filter(l => String(l[0]).trim() === `${j}/${m}/${a}`);
 }
 
 function aReserver() {
@@ -292,6 +303,71 @@ function ouvrirEtape(num) {
 }
 function ouvrir(html) { $('#dialogue-contenu').innerHTML = html; $('#dialogue').showModal(); }
 function fermer() { $('#dialogue').close(); afficher(); }
+
+/* ---------- Documents (billets, réservations) : gardés sur le téléphone seulement ---------- */
+function baseDocs() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('carnet', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('docs', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+}
+async function docs(action, valeur) {
+  const db = await baseDocs();
+  return new Promise((ok, ko) => {
+    const t = db.transaction('docs', action === 'lire' ? 'readonly' : 'readwrite').objectStore('docs');
+    const r = action === 'lire' ? t.getAll() : action === 'ajouter' ? t.put(valeur) : t.delete(valeur);
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+}
+let DOCS = [];
+async function chargerDocs() { try { DOCS = (await docs('lire')).sort((a, b) => (a.date + a.titre).localeCompare(b.date + b.titre)); } catch (e) { DOCS = []; } }
+function lienDoc(d) { return `<button class="bouton secondaire" style="margin:4px 6px 0 0" onclick="ouvrirDoc('${d.id}')">📄 ${esc(d.titre)}</button>`; }
+function remplirDocs(c) {
+  c.querySelectorAll('[data-docs]').forEach(el => {
+    const liste = DOCS.filter(d => d.date === el.dataset.docs);
+    el.innerHTML = liste.length ? '<b>Documents</b>' + liste.map(lienDoc).join('') : '';
+  });
+}
+function ouvrirDoc(id) {
+  const d = DOCS.find(x => x.id === id); if (!d) return;
+  const url = URL.createObjectURL(d.blob);
+  const image = d.type.startsWith('image/');
+  ouvrir(`<div class="sur-titre">${esc(joli(d.date))}</div><div class="lieu" style="font-size:1.1rem">${esc(d.titre)}</div>
+    ${image ? `<img src="${url}" alt="" style="width:100%;border-radius:8px;background:#fff">` : ''}
+    <div class="actions">${image ? '' : `<a class="bouton" href="${url}" target="_blank" rel="noopener">Ouvrir le PDF</a>`}
+    <a class="bouton secondaire" href="${url}" download="${esc(d.nom)}">Enregistrer sur le téléphone</a>
+    <button class="bouton secondaire" onclick="fermer()">Fermer</button></div>`);
+}
+function ajouterDoc(date) {
+  ouvrir(`<div class="lieu" style="font-size:1.1rem">Ajouter un document</div>
+    <label>Fichier (PDF, photo, capture d'écran)</label><input id="d-fichier" type="file" accept="application/pdf,image/*">
+    <label>Titre</label><input id="d-titre" placeholder="Bus Bayonne → Madrid">
+    <label>Jour du voyage</label><input id="d-date" type="date" value="${esc(date || aujourdhui())}">
+    <div class="actions"><button class="bouton" id="d-ok">Ajouter</button><button class="bouton secondaire" onclick="fermer()">Annuler</button></div>`);
+  $('#d-fichier').onchange = e => { const f = e.target.files[0]; if (f && !$('#d-titre').value) $('#d-titre').value = f.name.replace(/\.[^.]+$/, ''); };
+  $('#d-ok').onclick = async () => {
+    const f = $('#d-fichier').files[0]; const date = $('#d-date').value;
+    if (!f || !date) return;
+    await docs('ajouter', { id: Date.now().toString(36), date, titre: $('#d-titre').value.trim() || f.name, nom: f.name, type: f.type || 'application/pdf', blob: f, ajoute: new Date().toISOString() });
+    await chargerDocs(); fermer();
+  };
+}
+async function supprimerDoc(id) {
+  const d = DOCS.find(x => x.id === id);
+  if (!d || !confirm(`Supprimer « ${d.titre} » du téléphone ?`)) return;
+  await docs('supprimer', id); await chargerDocs(); afficher();
+}
+function pageDocuments(c) {
+  let h = retour + `<div class="carte petit">Billets, réservations, captures de QR codes. Ils restent sur ce téléphone seulement (pas dans le classeur ni en ligne) : garde aussi les originaux.</div>
+    <div class="actions" style="margin-bottom:12px"><button class="bouton" onclick="ajouterDoc()">+ Ajouter un document</button></div>`;
+  if (!DOCS.length) h += '<div class="vide">Aucun document.</div>';
+  DOCS.forEach(d => {
+    h += `<div class="carte"><div class="sur-titre">${esc(joli(d.date))}</div>
+      <div class="ligne-resa"><div>${lienDoc(d)}</div><button class="bascule" aria-label="Supprimer" onclick="supprimerDoc('${d.id}')">🗑</button></div></div>`;
+  });
+  c.innerHTML = h;
+}
 
 // Ajoute ou retire une nuit à une étape, en compensant sur une étape suivante (le vol retour ne bouge pas).
 function changerNuits(num, delta) {
@@ -416,9 +492,9 @@ function ligneConv(v, de, vers, t) {
 /* ---------- Plus ---------- */
 let sousPage = null;
 function pagePlus(c) {
-  if (sousPage) return ({ checklist: pageChecklist, vols: pageVols, formalites: pageFormalites, applis: pageApplis, reglages: pageReglages }[sousPage])(c);
+  if (sousPage) return ({ checklist: pageChecklist, vols: pageVols, formalites: pageFormalites, applis: pageApplis, reglages: pageReglages, documents: pageDocuments }[sousPage])(c);
   const n = D ? D.donnees.checklist.filter(x => x['Possédé'] !== true).length : 0;
-  const entrees = [['checklist', 'Checklist bagages', D ? `${n} élément(s) pas encore cochés` : ''], ['vols', 'Vols et escale', ''],
+  const entrees = [['documents', 'Documents et billets', `${DOCS.length} document(s) sur ce téléphone`], ['checklist', 'Checklist bagages', D ? `${n} élément(s) pas encore cochés` : ''], ['vols', 'Vols et escale', ''],
     ['formalites', 'Formalités, visas, santé', ''], ['applis', 'Applis utiles et loueurs', ''], ['reglages', 'Réglages et synchronisation', '']];
   c.innerHTML = entrees.map(([k, l, d]) => `<div class="carte" style="cursor:pointer" onclick="sousPage='${k}';afficher()"><b>${l}</b>${d ? `<div class="petit">${d}</div>` : ''}</div>`).join('');
 }
@@ -476,3 +552,4 @@ window.addEventListener('online', () => synchroniser());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) synchroniser(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 etatBandeau(); afficher(); synchroniser(); majTaux();
+chargerDocs().then(afficher);
