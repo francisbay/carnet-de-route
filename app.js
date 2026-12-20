@@ -113,7 +113,12 @@ async function synchroniser(manuel) {
     if (!j) j = await appel(null);
     D = { lu: j.lu, donnees: j.donnees }; ecrire(CLES.donnees, D);
     majTaux();
-    etatBandeau(); afficher();
+    etatBandeau();
+    if (manuel) {
+      bandeau('Classeur synchronisé : ' + D.donnees.etapes.length + ' étapes, ' + D.donnees.jours.length + ' jours.');
+      setTimeout(etatBandeau, 4000);
+    }
+    afficher();
   } catch (e) {
     bandeau('Synchronisation impossible : ' + e.message, true);
   } finally {
