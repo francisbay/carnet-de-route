@@ -18,7 +18,7 @@ L'appli a deux morceaux :
 
 ## Étape 2 : l'appli sur le Pixel 9
 
-1. Ouvrir l'adresse de l'appli dans **Chrome** sur le Pixel 9 (adresse donnée quand le dépôt GitHub sera en ligne).
+1. Ouvrir **https://francisbay.github.io/carnet-de-route/** dans **Chrome** sur le Pixel 9.
 2. Menu ⋮ > **Installer l'application** (ou « Ajouter à l'écran d'accueil »).
 3. Ouvrir l'appli, onglet **Plus > Réglages et synchronisation** : coller l'URL `/exec` et la clé, puis **Enregistrer et synchroniser**.
 
