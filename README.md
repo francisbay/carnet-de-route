@@ -42,7 +42,7 @@ L'appli a deux morceaux :
 
 ## Hébergements
 
-L'onglet **Hébergements** du classeur accepte plusieurs options par étape (une ligne par option) : prix, emplacement, points forts, à vérifier, contact, lien. Statuts : Option, Contacté, Réservé, Écarté. Dans l'appli : Itinéraire > Étapes et durées > Détails. Passer une option à « Réservé » coche automatiquement « Hébergement réservé » pour l'étape.
+L'onglet **Hébergements** du classeur accepte plusieurs options par étape (une ligne par option) : prix, emplacement, points forts, à vérifier, contact, lien. Statuts : Option, Contacté, Réservé, Écarté. Colonne **Préférence** : note de 1 à 5 (menu déroulant) ; dans l'appli, les options sont triées par statut puis par préférence, avec des étoiles. Dans l'appli : Itinéraire > Étapes et durées > Détails. Passer une option à « Réservé » coche automatiquement « Hébergement réservé » pour l'étape.
 
 ## Bon à savoir
 

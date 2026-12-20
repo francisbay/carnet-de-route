@@ -94,6 +94,8 @@ function doPost(e) {
         var v = corps.option[h];
         if (h === 'Étape') v = Number(v) || v;
         if (h === 'Statut') v = v || 'Option';
+        if (typeof v === 'string' && /^[+=-]/.test(v) && h !== 'Lieu') v = "'" + v; // ex. +855… : texte, pas formule
+        if (h === 'Préférence') v = Number(v) || '';
         if (h === 'Lieu') v = '=IFERROR(INDEX(\'' + CONFIG.etapes + '\'!$B:$B,MATCH(A' + ligne + ',\'' + CONFIG.etapes + '\'!$A:$A,0)),"")';
         valeurs[tA.col[h]] = v === undefined ? '' : v;
       });

@@ -304,8 +304,10 @@ function pageItineraire(c) {
 const ORDRE_STATUT = { 'Réservé': 0, 'Contacté': 1, 'Option': 2, 'Écarté': 3 };
 function options(num) {
   return ((D && D.donnees.hebergements) || []).filter(o => String(o['Étape']) === num)
-    .sort((a, b) => (ORDRE_STATUT[a['Statut']] ?? 2) - (ORDRE_STATUT[b['Statut']] ?? 2));
+    .sort((a, b) => ((ORDRE_STATUT[a['Statut']] ?? 2) - (ORDRE_STATUT[b['Statut']] ?? 2)) || (note(b) - note(a)));
 }
+const note = o => Number(o['Préférence']) || 0;
+const etoiles = n => n ? '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n)) : '';
 function blocHebergements(e) {
   if (!D.donnees.hebergements) return '<div class="petit">Pour comparer plusieurs hébergements, mettre à jour le script du classeur (voir la notice).</div>';
   const liste = options(e.num);
@@ -314,7 +316,7 @@ function blocHebergements(e) {
     const st = o['Statut'] || 'Option';
     const coul = st === 'Réservé' ? '' : st === 'Écarté' ? 'rouge' : 'orange';
     h += `<div class="carte" style="${st === 'Écarté' ? 'opacity:.55' : ''}">
-      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o['Nom'])}</b><span class="etiquette ${coul}">${esc(st)}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o['Nom'])}${note(o) ? ` <span style="color:var(--orange);white-space:nowrap" aria-label="Préférence ${note(o)} sur 5">${etoiles(note(o))}</span>` : ''}</b><span class="etiquette ${coul}">${esc(st)}</span></div>
       ${!vide(o['Prix / nuit']) ? `<div style="font-size:1.1rem;font-weight:600">${esc(o['Prix / nuit'])}</div>` : ''}
       ${[['Emplacement', '📍'], ['Points forts', '👍'], ['À vérifier', '❓'], ['Contact', '📞'], ['Lien', '🔗'], ['Remarques', '📝']]
         .filter(([k]) => !vide(o[k])).map(([k, i]) => `<div class="petit">${i} ${riche(o[k])}</div>`).join('')}
@@ -332,7 +334,7 @@ function statutHebergement(ligne, statut, num) {
   ouvrirEtape(num);
 }
 function ajouterHebergement(num) {
-  const champs = [['Nom', 'Nom de l\'hébergement'], ['Prix / nuit', 'ex. 15 $'], ['Emplacement', 'ex. 300 m du marché'], ['Points forts', ''], ['À vérifier', ''], ['Contact', 'téléphone ou WhatsApp'], ['Lien', 'https://…']];
+  const champs = [['Nom', 'Nom de l\'hébergement'], ['Prix / nuit', 'ex. 15 $'], ['Emplacement', 'ex. 300 m du marché'], ['Points forts', ''], ['À vérifier', ''], ['Contact', 'téléphone ou WhatsApp'], ['Lien', 'https://…'], ['Préférence', 'note de 1 à 5']];
   ouvrir(`<div class="lieu" style="font-size:1.1rem">Nouvelle option</div>` +
     champs.map(([k, ph], i) => `<label>${k}</label><input data-champ="${esc(k)}" placeholder="${esc(ph)}">`).join('') +
     `<div class="actions"><button class="bouton" id="h-ok">Ajouter</button><button class="bouton secondaire" onclick="ouvrirEtape('${esc(num)}')">Annuler</button></div>`);
