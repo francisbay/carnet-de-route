@@ -1,0 +1,86 @@
+:root {
+  --fond: #f6f4ef; --carte: #ffffff; --texte: #1c1c1c; --doux: #5f6368;
+  --vert: #0f5c4d; --vert-clair: #d9efe9; --orange: #b85c00; --orange-clair: #fdebd8;
+  --rouge: #b3261e; --rouge-clair: #fbdad7; --bord: #e2ded6;
+  font-size: 18px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fond: #121413; --carte: #1e2120; --texte: #eceeed; --doux: #a8aeab;
+    --vert: #5fc4ab; --vert-clair: #1d3a33; --orange: #f3a75a; --orange-clair: #3d2a17;
+    --rouge: #f2948c; --rouge-clair: #44201d; --bord: #333836; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, Roboto, sans-serif; background: var(--fond); color: var(--texte);
+  padding-bottom: calc(72px + env(safe-area-inset-bottom)); line-height: 1.4; }
+#entete { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+  background: var(--vert); color: #fff; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); }
+@media (prefers-color-scheme: dark) { #entete { color: #0b1a16; } }
+#titre { font-weight: 700; font-size: 1.1rem; }
+button { font: inherit; color: inherit; }
+.icone { background: none; border: 0; font-size: 1.5rem; min-width: 48px; min-height: 48px; cursor: pointer; }
+.icone.tourne { animation: tourne 1s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+#bandeau { padding: 8px 14px; font-size: .85rem; background: var(--orange-clair); color: var(--orange); }
+#bandeau.erreur { background: var(--rouge-clair); color: var(--rouge); }
+main { padding: 12px; max-width: 720px; margin: 0 auto; }
+#onglets { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--carte);
+  border-top: 1px solid var(--bord); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+#onglets button { flex: 1; background: none; border: 0; padding: 6px 0 8px; font-size: .7rem; color: var(--doux);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; cursor: pointer; }
+#onglets button span { font-size: 1.35rem; }
+#onglets button.actif { color: var(--vert); font-weight: 700; }
+h2 { font-size: 1.05rem; margin: 18px 4px 8px; color: var(--doux); text-transform: uppercase; letter-spacing: .03em; }
+.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.carte.jour-principal { border: 2px solid var(--vert); }
+.sur-titre { font-size: .8rem; color: var(--doux); }
+.lieu { font-size: 1.35rem; font-weight: 700; margin: 2px 0 6px; }
+.etiquette { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: var(--vert-clair);
+  color: var(--vert); margin-right: 4px; }
+.etiquette.orange { background: var(--orange-clair); color: var(--orange); }
+.etiquette.rouge { background: var(--rouge-clair); color: var(--rouge); }
+.bloc { margin-top: 10px; }
+.bloc b { display: block; font-size: .8rem; color: var(--doux); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.bouton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 16px;
+  border-radius: 12px; border: 1px solid var(--vert); background: var(--vert); color: #fff; text-decoration: none;
+  font-weight: 600; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .bouton { color: #0b1a16; } }
+.bouton.secondaire { background: transparent; color: var(--vert); }
+.bouton:disabled { opacity: .4; }
+.ligne-resa { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0;
+  border-top: 1px solid var(--bord); }
+.ligne-resa:first-of-type { border-top: 0; }
+.bascule { min-width: 52px; min-height: 44px; border-radius: 10px; border: 2px solid var(--bord); background: var(--carte);
+  font-size: 1.3rem; cursor: pointer; }
+.bascule.oui { background: var(--vert); border-color: var(--vert); color: #fff; }
+.liste-jours .jour { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.liste-jours .num { min-width: 44px; text-align: center; font-weight: 700; font-size: 1.1rem; color: var(--vert); }
+.liste-jours .num small { display: block; font-size: .65rem; color: var(--doux); font-weight: 400; }
+.jour.passe { opacity: .55; }
+.jour.aujourdhui { border: 2px solid var(--vert); }
+.nuits { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.nuits .valeur { font-size: 1.4rem; font-weight: 700; min-width: 2ch; text-align: center; }
+.lexique-carte { cursor: pointer; }
+.lexique-carte .local { font-size: 1.5rem; font-weight: 600; margin-top: 4px; }
+.lexique-carte .pron { color: var(--vert); font-style: italic; }
+.lexique-carte .autres { font-size: .85rem; color: var(--doux); }
+.grand-texte { font-size: 2.6rem; line-height: 1.3; text-align: center; padding: 20px 0; word-break: break-word; }
+.choix { display: flex; gap: 8px; margin: 8px 0 12px; overflow-x: auto; }
+.choix button { border: 1px solid var(--bord); background: var(--carte); border-radius: 99px; padding: 8px 14px;
+  min-height: 44px; white-space: nowrap; cursor: pointer; }
+.choix button.actif { background: var(--vert); color: #fff; border-color: var(--vert); }
+input, select { font: inherit; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--bord);
+  background: var(--carte); color: var(--texte); min-height: 48px; }
+label { display: block; font-size: .85rem; color: var(--doux); margin: 10px 0 4px; }
+.conversion { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--bord); font-size: 1.2rem; }
+.conversion:first-child { border-top: 0; }
+.conversion b { font-variant-numeric: tabular-nums; }
+.petit { font-size: .8rem; color: var(--doux); }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+td, th { text-align: left; padding: 6px 4px; border-top: 1px solid var(--bord); vertical-align: top; }
+dialog { border: 0; border-radius: 16px; padding: 18px; width: min(94vw, 560px); background: var(--carte); color: var(--texte); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.vide { text-align: center; color: var(--doux); padding: 30px 10px; }
+a { color: var(--vert); }
+.alerte { border-left: 4px solid var(--rouge); }
+.attention { border-left: 4px solid var(--orange); }
