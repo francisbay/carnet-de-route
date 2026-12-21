@@ -127,9 +127,10 @@ async function synchroniser(manuel) {
     synchroEnCours = false; $('#btn-synchro').classList.remove('tourne');
   }
 }
-function majCaseLocale(num) {
+function majCaseLocale(type, num) {
   const e = D.donnees.etapes.find(x => String(x['Étape']) === num);
-  if (e && 'Hébergement réservé' in e) e['Hébergement réservé'] = D.donnees.hebergements.some(o => String(o['Étape']) === num && o['Statut'] === 'Réservé');
+  const col = TYPES[type].colEtape;
+  if (e && col in e) e[col] = D.donnees[type].some(o => String(o['Étape']) === num && o['Statut'] === 'Réservé');
 }
 // Applique tout de suite la modification sur la copie locale, puis la met en file d'envoi.
 function modifier(op) {
@@ -138,11 +139,11 @@ function modifier(op) {
     // Le « Du » d'une étape = le « Au » de la précédente (formule du classeur) : on le recopie localement.
     const E = D.donnees.etapes.filter(e => e['Du'] && e['Au']);
     for (let i = 1; i < E.length; i++) E[i]['Du'] = E[i - 1]['Au'];
-  } else if (op.action === 'statutHebergement') {
-    const o = D.donnees.hebergements.find(x => x._ligne === op.ligne);
-    if (o) { o['Statut'] = op.statut; majCaseLocale(String(o['Étape'])); }
-  } else if (op.action === 'ajoutHebergement') {
-    D.donnees.hebergements.push(Object.assign({ _ligne: 'nouveau', 'Statut': 'Option' }, op.option));
+  } else if (op.action === 'statutOption') {
+    const o = D.donnees[op.onglet].find(x => x._ligne === op.ligne);
+    if (o) { o['Statut'] = op.statut; majCaseLocale(op.onglet, String(o['Étape'])); }
+  } else if (op.action === 'ajoutOption') {
+    D.donnees[op.onglet].push(Object.assign({ _ligne: 'nouveau', 'Statut': 'Option' }, op.option));
   } else if (op.action === 'case') {
     const liste = op.onglet === 'checklist' ? D.donnees.checklist : D.donnees.etapes;
     const l = liste.find(x => x._ligne === op.ligne); if (l) l[op.colonne] = op.valeur;
@@ -185,8 +186,17 @@ function carteJour(j, titre, principal) {
   [['Trajet du jour', 'Trajet'], ["Points d'intérêt", 'À voir'], ['Activités possibles', 'À faire'], ['Remarques', 'Remarques']].forEach(([k, lib]) => {
     if (!vide(p[k])) h += `<div class="bloc"><b>${lib}</b>${riche(p[k])}</div>`;
   });
-  const tr = transportsDuJour(j.date);
-  if (tr.length) h += `<div class="bloc"><b>Transports réservés</b>${tr.map(l => riche(l.filter(x => x).slice(1).join(' · '))).join('<br>')}</div>`;
+  if (D.donnees.transports) {
+    const duJour = trier(D.donnees.transports.filter(o => o['Date'] === j.date && o['Statut'] !== 'Écarté'));
+    const res = duJour.filter(o => o['Statut'] === 'Réservé' || !o['Statut']);
+    if (res.length) h += `<div class="bloc"><b>Transports du jour</b>${res.map(o => `🚌 ${esc(o['Trajet'])} : ${esc(o['Compagnie'])}${!vide(o['Horaires']) ? ', ' + esc(o['Horaires']) : ''}${o['Statut'] === 'Réservé' ? ' ✓' : ''}`).join('<br>')}</div>`;
+    const autres = duJour.length - res.length;
+    if (autres) h += `<div class="bloc"><b>Transport à choisir</b>${autres} compagnie(s) en option</div>`;
+    if (duJour.length) h += `<button class="bouton secondaire" style="margin-top:8px" onclick="transportsDuJourDetail('${j.date}')">Compagnies et adresses</button>`;
+  } else {
+    const tr = transportsDuJour(j.date);
+    if (tr.length) h += `<div class="bloc"><b>Transports réservés</b>${tr.map(l => riche(l.filter(x => x).slice(1).join(' · '))).join('<br>')}</div>`;
+  }
   h += `<div class="bloc" data-docs="${j.date}"></div>`;
   h += '<div class="actions">';
   if (e) h += `<a class="bouton" href="${esc(e.carte)}" target="_blank" rel="noopener">Ouvrir dans Maps</a>`;
@@ -196,6 +206,12 @@ function carteJour(j, titre, principal) {
   return h;
 }
 
+function transportsDuJourDetail(d) {
+  const l = trier(D.donnees.transports.filter(o => o['Date'] === d));
+  ouvrir(`<div class="sur-titre">${esc(joli(d))}</div><div class="lieu" style="font-size:1.1rem">Transports du jour</div>` +
+    l.map(o => `<div class="sur-titre">${esc(o['Trajet'])}</div>` + carteOption('transports', o, null)).join('') +
+    '<button class="bouton" style="width:100%" onclick="fermer()">Fermer</button>');
+}
 // Lignes de l'onglet Vols dont la date (jj/mm/aaaa) tombe ce jour-là.
 function transportsDuJour(d) {
   const [a, m, j] = d.split('-');
@@ -246,7 +262,13 @@ function lignesResa(e) {
   const nbOpt = options(e.num).filter(o => o['Statut'] !== 'Écarté').length;
   const detailH = hebergementReserve(e.num) || (nbOpt ? `${nbOpt} option(s) à comparer` : '');
   return b(e.hebergementOk, 'Hébergement réservé', 'Hébergement', detailH) +
-         b(e.transportOk, 'Transport réservé', "Transport pour y aller", e.transport);
+         b(e.transportOk, 'Transport réservé', "Transport pour y aller", resumeTransport(e));
+}
+function resumeTransport(e) {
+  const r = reserveDe('transports', e.num);
+  if (r) return r;
+  const n = optionsDe('transports', e.num).filter(o => o['Statut'] !== 'Écarté').length;
+  return n ? `${n} compagnie(s) à comparer` : e.transport;
 }
 function basculerResa(ligne, colonne, valeur) {
   const e = etapes().find(x => x.ligne === ligne);
@@ -302,53 +324,60 @@ function pageItineraire(c) {
 }
 
 const ORDRE_STATUT = { 'Réservé': 0, 'Contacté': 1, 'Option': 2, 'Écarté': 3 };
-function options(num) {
-  return ((D && D.donnees.hebergements) || []).filter(o => String(o['Étape']) === num)
-    .sort((a, b) => ((ORDRE_STATUT[a['Statut']] ?? 2) - (ORDRE_STATUT[b['Statut']] ?? 2)) || (note(b) - note(a)));
-}
+// Deux onglets de même forme : plusieurs options par étape, avec statut et préférence.
+const TYPES = {
+  hebergements: { titre: 'Hébergements', nom: 'Nom', prix: 'Prix / nuit', colEtape: 'Hébergement réservé',
+    details: [['Emplacement', '📍'], ['Points forts', '👍'], ['À vérifier', '❓'], ['Contact', '📞'], ['Lien', '🔗'], ['Remarques', '📝']],
+    champs: [['Nom', "Nom de l'hébergement"], ['Prix / nuit', 'ex. 15 $'], ['Emplacement', 'ex. 300 m du marché'], ['Points forts', ''], ['À vérifier', ''], ['Contact', 'téléphone ou WhatsApp'], ['Lien', 'https://…'], ['Préférence', 'note de 1 à 5']] },
+  transports: { titre: 'Transports pour y aller', nom: 'Compagnie', prix: 'Prix', colEtape: 'Transport réservé',
+    details: [['Horaires', '🕒'], ['Départ (adresse)', '📍'], ['Arrivée', '🏁'], ['Contact', '📞'], ['Lien', '🔗'], ['N° de réservation', '🎫'], ['Remarques', '📝']],
+    champs: [['Compagnie', 'ex. Giant Ibis'], ['Horaires', 'ex. 08h30'], ['Prix', 'ex. 12 $'], ['Départ (adresse)', "adresse de l'agence ou de l'arrêt"], ['Contact', 'téléphone, WhatsApp, mail'], ['Lien', 'https://…'], ['N° de réservation', ''], ['Préférence', 'note de 1 à 5']] }
+};
 const note = o => Number(o['Préférence']) || 0;
 const etoiles = n => n ? '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n)) : '';
-function blocHebergements(e) {
-  if (!D.donnees.hebergements) return '<div class="petit">Pour comparer plusieurs hébergements, mettre à jour le script du classeur (voir la notice).</div>';
-  const liste = options(e.num);
-  let h = '';
-  liste.forEach(o => {
-    const st = o['Statut'] || 'Option';
-    const coul = st === 'Réservé' ? '' : st === 'Écarté' ? 'rouge' : 'orange';
-    h += `<div class="carte" style="${st === 'Écarté' ? 'opacity:.55' : ''}">
-      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o['Nom'])}${note(o) ? ` <span style="color:var(--orange);white-space:nowrap" aria-label="Préférence ${note(o)} sur 5">${etoiles(note(o))}</span>` : ''}</b><span class="etiquette ${coul}">${esc(st)}</span></div>
-      ${!vide(o['Prix / nuit']) ? `<div style="font-size:1.1rem;font-weight:600">${esc(o['Prix / nuit'])}</div>` : ''}
-      ${[['Emplacement', '📍'], ['Points forts', '👍'], ['À vérifier', '❓'], ['Contact', '📞'], ['Lien', '🔗'], ['Remarques', '📝']]
-        .filter(([k]) => !vide(o[k])).map(([k, i]) => `<div class="petit">${i} ${riche(o[k])}</div>`).join('')}
-      ${o._ligne === 'nouveau' ? '<div class="petit">En attente d\'envoi au classeur…</div>' :
-        `<div class="choix" style="margin-bottom:0">${['Option', 'Contacté', 'Réservé', 'Écarté'].map(x =>
-          `<button class="${x === st ? 'actif' : ''}" onclick="statutHebergement(${o._ligne},'${x}','${esc(e.num)}')">${x}</button>`).join('')}</div>`}
-    </div>`;
-  });
+const trier = l => l.sort((a, b) => ((ORDRE_STATUT[a['Statut']] ?? 2) - (ORDRE_STATUT[b['Statut']] ?? 2)) || (note(b) - note(a)));
+function optionsDe(type, num) { return trier(((D && D.donnees[type]) || []).filter(o => String(o['Étape']) === num)); }
+const options = num => optionsDe('hebergements', num);
+function reserveDe(type, num) { const o = optionsDe(type, num).find(x => x['Statut'] === 'Réservé'); return o ? o[TYPES[type].nom] : null; }
+const hebergementReserve = num => reserveDe('hebergements', num);
+
+function carteOption(type, o, num) {
+  const T = TYPES[type];
+  const st = o['Statut'] || 'Option';
+  const coul = st === 'Réservé' ? '' : st === 'Écarté' ? 'rouge' : 'orange';
+  return `<div class="carte" style="${st === 'Écarté' ? 'opacity:.55' : ''}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o[T.nom])}${note(o) ? ` <span style="color:var(--orange);white-space:nowrap" aria-label="Préférence ${note(o)} sur 5">${etoiles(note(o))}</span>` : ''}</b>${st ? `<span class="etiquette ${coul}">${esc(st)}</span>` : ''}</div>
+    ${!vide(o[T.prix]) ? `<div style="font-size:1.1rem;font-weight:600">${esc(o[T.prix])}</div>` : ''}
+    ${T.details.filter(([k]) => !vide(o[k])).map(([k, i]) => `<div class="petit">${i} ${riche(o[k])}</div>`).join('')}
+    ${o._ligne === 'nouveau' ? "<div class=\"petit\">En attente d'envoi au classeur…</div>" : num === null ? '' :
+      `<div class="choix" style="margin-bottom:0">${['Option', 'Contacté', 'Réservé', 'Écarté'].map(x =>
+        `<button class="${x === st ? 'actif' : ''}" onclick="changerStatut('${type}',${o._ligne},'${x}','${esc(num)}')">${x}</button>`).join('')}</div>`}
+  </div>`;
+}
+function blocOptions(type, e) {
+  if (!D.donnees[type]) return '<div class="petit">Mettre à jour le script du classeur pour afficher cette partie (voir la notice).</div>';
+  const liste = optionsDe(type, e.num);
+  let h = liste.map(o => carteOption(type, o, e.num)).join('');
   if (!liste.length) h += '<div class="petit">Aucune option enregistrée.</div>';
-  h += `<button class="bouton secondaire" style="width:100%" onclick="ajouterHebergement('${esc(e.num)}')">+ Ajouter une option</button>`;
+  h += `<button class="bouton secondaire" style="width:100%" onclick="ajouterOption('${type}','${esc(e.num)}')">+ Ajouter une option</button>`;
   return h;
 }
-function statutHebergement(ligne, statut, num) {
-  modifier({ action: 'statutHebergement', ligne, statut });
+function changerStatut(type, ligne, statut, num) {
+  modifier({ action: 'statutOption', onglet: type, ligne, statut });
   ouvrirEtape(num);
 }
-function ajouterHebergement(num) {
-  const champs = [['Nom', 'Nom de l\'hébergement'], ['Prix / nuit', 'ex. 15 $'], ['Emplacement', 'ex. 300 m du marché'], ['Points forts', ''], ['À vérifier', ''], ['Contact', 'téléphone ou WhatsApp'], ['Lien', 'https://…'], ['Préférence', 'note de 1 à 5']];
-  ouvrir(`<div class="lieu" style="font-size:1.1rem">Nouvelle option</div>` +
-    champs.map(([k, ph], i) => `<label>${k}</label><input data-champ="${esc(k)}" placeholder="${esc(ph)}">`).join('') +
+function ajouterOption(type, num) {
+  ouvrir(`<div class="lieu" style="font-size:1.1rem">Nouvelle option : ${esc(TYPES[type].titre.toLowerCase())}</div>` +
+    TYPES[type].champs.map(([k, ph]) => `<label>${esc(k)}</label><input data-champ="${esc(k)}" placeholder="${esc(ph)}">`).join('') +
     `<div class="actions"><button class="bouton" id="h-ok">Ajouter</button><button class="bouton secondaire" onclick="ouvrirEtape('${esc(num)}')">Annuler</button></div>`);
   $('#h-ok').onclick = () => {
     const option = { 'Étape': num };
     document.querySelectorAll('[data-champ]').forEach(i => { if (i.value.trim()) option[i.dataset.champ] = i.value.trim(); });
-    if (!option['Nom']) return;
-    modifier({ action: 'ajoutHebergement', option });
+    if (!option[TYPES[type].nom]) return;
+    if (type === 'transports') { const e = etapes().find(x => x.num === num); if (e) option['Trajet'] = '→ ' + e.lieu; }
+    modifier({ action: 'ajoutOption', onglet: type, option });
     ouvrirEtape(num);
   };
-}
-function hebergementReserve(num) {
-  const o = options(num).find(x => x['Statut'] === 'Réservé');
-  return o ? o['Nom'] : null;
 }
 
 let etapeOuverte = null;
@@ -360,7 +389,8 @@ function ouvrirEtape(num) {
   let h = `<div class="sur-titre">Étape ${esc(e.num)} · ${esc(joli(e.du))} → ${esc(joli(e.au))} · ${e.nuits} nuit(s)</div>
     <div class="lieu">${esc(e.lieu)}</div>
     <div class="carte">${lignesResa(e)}</div>
-    <h2>Hébergements</h2>${blocHebergements(e)}<h2>Infos de l'étape</h2>`;
+    <h2>Hébergements</h2>${blocOptions('hebergements', e)}
+    <h2>Transports pour y aller</h2>${blocOptions('transports', e)}<h2>Infos de l'étape</h2>`;
   [['Transport', e.transport], ['Compagnies', e.compagnies], ['Scooter et activités', e.activites], ['Remarques', e.remarques]].forEach(([l, v]) => {
     if (!vide(v)) h += `<div class="bloc"><b>${l}</b>${riche(v)}</div>`;
   });

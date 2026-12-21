@@ -44,6 +44,10 @@ L'appli a deux morceaux :
 
 L'onglet **Hébergements** du classeur accepte plusieurs options par étape (une ligne par option) : prix, emplacement, points forts, à vérifier, contact, lien. Statuts : Option, Contacté, Réservé, Écarté. Colonne **Préférence** : note de 1 à 5 (menu déroulant) ; dans l'appli, les options sont triées par statut puis par préférence, avec des étoiles. Dans l'appli : Itinéraire > Étapes et durées > Détails. Passer une option à « Réservé » coche automatiquement « Hébergement réservé » pour l'étape.
 
+## Transports
+
+L'onglet **Transports** suit le même principe : une ligne par compagnie possible pour chaque trajet (étape d'arrivée en colonne A, ou « – » pour les trajets hors étapes comme les vols), avec adresse de départ, horaires, prix, contact, lien, n° de réservation, préférence et statut. La date se calcule toute seule à partir de l'étape. Dans l'appli : Détails d'une étape > Transports pour y aller, et sur la carte de chaque jour « Transports du jour » > Compagnies et adresses. Passer une compagnie à « Réservé » coche « Transport réservé » pour l'étape.
+
 ## Bon à savoir
 
 - Le classeur reste la référence : on peut tout modifier dedans pendant le voyage, l'appli suit à la prochaine synchronisation.
