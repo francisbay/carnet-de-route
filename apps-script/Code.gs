@@ -106,6 +106,8 @@ function doPost(e) {
       });
       for (var i = 0; i < valeurs.length; i++) if (valeurs[i] === undefined) valeurs[i] = '';
       shA.getRange(ligne, 1, 1, valeurs.length).setValues([valeurs]);
+      // « Du » et « Au » des hébergements sont calculés par une formule d'en-tête (ARRAYFORMULA) : ne rien y laisser.
+      ['Du', 'Au'].forEach(function (h) { if (ongletA === 'hebergements' && tA.col[h] !== undefined) shA.getRange(ligne, tA.col[h] + 1).clearContent(); });
       SpreadsheetApp.flush();
       majCaseEtape_(ss, ongletA, String(corps.option['Étape']));
     } else {
